@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npx next *)",
+      "Bash(node -e ' *)",
+      "Bash(cat .claude/projects/*/memory/MEMORY.md)",
+      "Bash(cat \"C:\\\\Users\\\\Asus\\\\.claude\\\\projects\\\\D--downloads-design-2\\\\memory\\\\MEMORY.md\")",
+      "Bash(mkdir -p public/portfolio)",
+      "Bash(cp __TRACKED_VAR__/3d-design-ai-chemist-varca-goa-3d-printing-services-jexloyyz1g.jpg public/portfolio/wedding-figurines.jpg)",
+      "Bash(cp __TRACKED_VAR__/3d-design-ai-chemist-varca-goa-3d-printing-services-hnvu6zfpvp.jpg public/portfolio/boat-prototype.jpg)",
+      "Bash(cp __TRACKED_VAR__/3d-design-ai-chemist-varca-goa-3d-printing-services-rxr8bx9ouc.jpg public/portfolio/helical-gear.jpg)",
+      "Bash(cp __TRACKED_VAR__/3d-design-ai-chemist-varca-goa-3d-printing-services-9r0ky6dygt.jpg public/portfolio/dog-figurine.jpg)",
+      "Bash(find src/app public -iname \"opengraph*\" -o -iname \"og*\" -o -iname \"twitter-image*\")",
+      "Bash(ls -la .env*)",
+      "Bash(timeout 90 npm audit)",
+      "Bash(npm run *)"
+    ]
+  }
+}
