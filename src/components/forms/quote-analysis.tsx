@@ -6,14 +6,13 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
-  Receipt,
   Rotate3d,
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { formatINR, formatINRSigned } from "@/lib/format";
 import type { Pricing } from "@/lib/pricing";
 import { ColorSwatches, type PrintColor } from "@/components/forms/color-swatches";
+import { Box } from "lucide-react";
 
 const PartPreview = dynamic(() => import("@/components/three/part-preview"), {
   ssr: false,
@@ -122,14 +121,15 @@ type Props = {
   color: PrintColor;
   onColorChange: (color: PrintColor) => void;
   quantity: number;
-  rush: boolean;
+  sizeFactor: number;
   pricing: Pricing;
+  weight?: number | null;
+  volume?: number | null;
 };
 
 const tabs = [
   { id: "preview", label: "3D Preview", icon: Rotate3d },
   { id: "dfm", label: "DFM Analysis", icon: ShieldCheck },
-  { id: "cost", label: "Cost Breakdown", icon: Receipt },
 ] as const;
 
 type TabId = (typeof tabs)[number]["id"];
@@ -144,16 +144,21 @@ export function QuoteAnalysis({
   color,
   onColorChange,
   quantity,
-  rush,
+  sizeFactor,
   pricing,
+  weight,
+  volume,
 }: Props) {
   const [tab, setTab] = useState<TabId>("dfm");
   const dfm = computeDfm(processId, finishId, quantity);
   const warnings = dfm.filter((item) => item.status === "warn").length;
   const isPreviewable = !!file && /\.(stl|obj|3mf)$/i.test(file.name);
 
-  const costRows: { label: string; value: number; muted?: boolean; positive?: boolean }[] = [
-    { label: `Material — ${materialName}`, value: pricing.material },
+  const costRows: { label: string; value: number; muted?: boolean; positive?: boolean; info?: boolean }[] = [
+    {
+      label: `Material — ${pricing.weight ? `${pricing.weight}g × ${materialName}` : materialName}`,
+      value: pricing.material,
+    },
     { label: `Machine time — ${processName}`, value: pricing.machine },
   ];
   if (pricing.finishing > 0.5) {
@@ -167,8 +172,19 @@ export function QuoteAnalysis({
       positive: true,
     });
   }
-  if (pricing.rushSurcharge > 0.5) {
-    costRows.push({ label: "Rush surcharge (25%)", value: pricing.rushSurcharge });
+  if (pricing.weight) {
+    costRows.push({
+      label: `Filament used — ${pricing.filament ?? "—"}m`,
+      value: 0,
+      info: true,
+    });
+  }
+  if (sizeFactor > 1.01) {
+    costRows.push({
+      label: `Size factor (${sizeFactor.toFixed(2)}× base)`,
+      value: pricing.material + pricing.machine,
+      info: true,
+    });
   }
 
   return (
@@ -201,20 +217,32 @@ export function QuoteAnalysis({
         {tab === "preview" && (
           <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr] lg:items-center">
             <div className="relative h-[320px] overflow-hidden rounded-2xl border border-line bg-surface sm:h-[380px]">
+              {!isPreviewable && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface/80">
+                  <div className="text-center">
+                    <p className="text-xs font-semibold uppercase tracking-label text-ink-muted">
+                      Preview requires STL, OBJ, or 3MF
+                    </p>
+                    <p className="mt-2 text-xs text-ink-secondary">
+                      STEP files are reviewed by our engineers
+                    </p>
+                  </div>
+                </div>
+              )}
               <div className="absolute inset-0 bg-hairline-grid bg-[size:40px_40px] opacity-60 [mask-image:radial-gradient(circle_at_center,black,transparent_75%)]" />
               <div className="relative h-full">
-                <PartPreview file={file} color={color.hex} />
+                <PartPreview file={isPreviewable ? file : null} color={color.hex} />
               </div>
               <span className="absolute left-4 top-4 rounded-full border border-line bg-card/80 px-3 py-1 text-[0.62rem] font-semibold uppercase tracking-label text-ink-muted backdrop-blur">
-                Drag to rotate
+                {isPreviewable ? "Drag to rotate" : "Sample preview"}
               </span>
             </div>
             <div>
               <h3 className="text-xl font-semibold tracking-tight text-ink">3D preview</h3>
               <p className="mt-3 text-sm leading-6 text-ink-secondary">
                 {isPreviewable
-                  ? "Live render of your uploaded model. Drag to rotate and scroll to zoom before you order."
-                  : "Showing a sample part. Upload an STL, OBJ, or 3MF file to render your exact geometry — STEP/STP files are reviewed by our engineers."}
+                  ? "Live render of your uploaded model. Drag to rotate and scroll to zoom."
+                  : "Showing a sample. Upload STL, OBJ, or 3MF to render your geometry."}
               </p>
               <dl className="mt-6 grid grid-cols-2 gap-3">
                 {[
@@ -229,6 +257,23 @@ export function QuoteAnalysis({
                   </div>
                 ))}
               </dl>
+
+              {/* Slicing stats */}
+              {weight && (
+                <dl className="mt-3 grid grid-cols-3 gap-2 rounded-xl border border-line bg-surface p-3">
+                  {[
+                    ["Weight", `${weight}g`],
+                    ["Volume", volume ? `${volume.toFixed(1)} cm³` : "—"],
+                    ["Print time", pricing.printTime ? `${pricing.printTime} min` : "—"],
+                  ].map(([label, value]) => (
+                    <div key={label} className="text-center">
+                      <dt className="text-[0.6rem] uppercase tracking-label text-ink-muted">{label}</dt>
+                      <dd className="text-sm font-semibold text-ink">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+
               <div className="mt-3 rounded-xl border border-line bg-surface p-4">
                 <div className="flex items-center justify-between">
                   <p className="text-[0.6rem] uppercase tracking-label text-ink-muted">Colour</p>
@@ -282,44 +327,6 @@ export function QuoteAnalysis({
           </div>
         )}
 
-        {tab === "cost" && (
-          <div className="mx-auto max-w-xl">
-            <h3 className="text-xl font-semibold tracking-tight text-ink">Cost breakdown</h3>
-            <p className="mt-2 text-sm text-ink-secondary">
-              Indicative pricing in INR. Final pricing is confirmed by our team before production.
-            </p>
-            <div className="mt-6 overflow-hidden rounded-2xl border border-line">
-              {costRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between gap-5 border-b border-line bg-surface/40 px-5 py-4"
-                >
-                  <span className="text-sm text-ink-secondary">{row.label}</span>
-                  <span
-                    className={cn(
-                      "text-sm font-medium",
-                      row.positive ? "text-whatsapp-dark" : "text-ink",
-                    )}
-                  >
-                    {formatINRSigned(row.value)}
-                  </span>
-                </div>
-              ))}
-              <div className="flex items-center justify-between gap-5 bg-card px-5 py-5">
-                <span className="text-sm font-semibold text-ink">Total estimate</span>
-                <span className="text-2xl font-semibold tracking-tightest text-ink">
-                  {formatINR(pricing.total)}
-                </span>
-              </div>
-            </div>
-            <div className="mt-4 flex items-center justify-between rounded-2xl border border-line bg-surface px-5 py-4">
-              <span className="text-sm text-ink-secondary">Unit price</span>
-              <span className="text-sm font-semibold text-ink">
-                {formatINR(pricing.unit)} <span className="text-ink-muted">/ part</span>
-              </span>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

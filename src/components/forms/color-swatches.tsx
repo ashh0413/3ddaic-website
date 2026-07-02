@@ -18,28 +18,41 @@ export function ColorSwatches({
   value,
   onChange,
   className,
+  availableColors,
+  onUnavailableClick,
 }: {
   value: string;
   onChange: (color: PrintColor) => void;
   className?: string;
+  /** If provided, only these colors are selectable; others show as locked. */
+  availableColors?: PrintColor[];
+  /** Called when user clicks a locked color swatch. */
+  onUnavailableClick?: (color: PrintColor) => void;
 }) {
+  const active = availableColors?.find((c) => c.hex.toLowerCase() === value.toLowerCase());
+  const displayColor = active ?? { name: value, hex: value };
+
   return (
     <div className={cn("flex flex-wrap items-center gap-2", className)}>
       {PRINT_COLORS.map((color) => {
-        const active = value.toLowerCase() === color.hex.toLowerCase();
+        const isAvailable = !availableColors || availableColors.some((c) => c.hex === color.hex);
+        const isActive = value.toLowerCase() === color.hex.toLowerCase();
         return (
           <button
             key={color.hex}
             type="button"
-            onClick={() => onChange(color)}
-            title={color.name}
-            aria-label={color.name}
-            aria-pressed={active}
+            onClick={() => (isAvailable ? onChange(color) : onUnavailableClick?.(color))}
+            title={isAvailable ? color.name : `${color.name} — unavailable for this material`}
+            aria-label={isAvailable ? color.name : `${color.name} (unavailable)`}
+            aria-pressed={isActive}
             className={cn(
-              "size-7 rounded-full border transition-transform hover:scale-110",
-              active
-                ? "border-transparent ring-2 ring-ink ring-offset-2 ring-offset-card"
-                : "border-ink/15",
+              "size-7 rounded-full border transition-transform",
+              isAvailable
+                ? "border-ink/15 hover:scale-110"
+                : "cursor-not-allowed opacity-30",
+              isActive
+                ? "ring-2 ring-ink ring-offset-2 ring-offset-card"
+                : "",
             )}
             style={{ backgroundColor: color.hex }}
           />

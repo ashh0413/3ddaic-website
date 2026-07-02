@@ -44,8 +44,8 @@ export default function PrivacyPage() {
             <p>
               You may request access, correction, or deletion of your personal data by contacting us
               at{" "}
-              <a href="mailto:privacy@3ddaic.example" className="text-accent underline">
-                privacy@3ddaic.example
+              <a href="mailto:3ddesignaichemist@gmail.com" className="text-accent underline">
+                3ddesignaichemist@gmail.com
               </a>
               .
             </p>

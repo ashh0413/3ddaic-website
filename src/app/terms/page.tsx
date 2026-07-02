@@ -72,8 +72,8 @@ export default function TermsPage() {
             </p>
             <p>
               For questions, contact us at{" "}
-              <a href="mailto:legal@3ddaic.example" className="text-accent underline">
-                legal@3ddaic.example
+              <a href="mailto:3ddesignaichemist@gmail.com" className="text-accent underline">
+                3ddesignaichemist@gmail.com
               </a>
               .
             </p>

@@ -56,7 +56,7 @@ export function Hero() {
             className="mt-9 flex flex-col gap-3 sm:flex-row"
           >
             <Button href="/quote" showArrow>
-              Get instant quote
+              Get a quote
             </Button>
 
             <Button href="/materials" variant="secondary">

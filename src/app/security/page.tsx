@@ -41,8 +41,8 @@ export default function SecurityPage() {
             <h2 className="pt-2 text-lg font-semibold text-ink">Responsible Disclosure</h2>
             <p>
               To report a security concern or vulnerability, please email our team at{" "}
-              <a href="mailto:security@3ddaic.example" className="text-accent underline">
-                security@3ddaic.example
+              <a href="mailto:3ddesignaichemist@gmail.com" className="text-accent underline">
+                3ddesignaichemist@gmail.com
               </a>
               . We encourage responsible disclosure and will work with you to resolve any issues
               promptly.

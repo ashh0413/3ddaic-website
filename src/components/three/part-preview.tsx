@@ -16,6 +16,10 @@ export type PreviewInfo = {
   format: string;
   previewable: boolean;
   dims: [number, number, number] | null;
+  /** Estimated weight in grams (computed from geometry) */
+  weight: number | null;
+  /** Volume in cm³ */
+  volume: number | null;
 };
 
 type Model = {
@@ -45,7 +49,24 @@ function disposeObject(object: Object3D) {
   });
 }
 
-async function loadModel(file: File): Promise<Model | null> {
+/** Compute the bounding-box volume of a Three.js mesh in cm³. */
+function computeBoundingBoxVolume(mesh: Mesh): number {
+  const box = new Box3().setFromObject(mesh);
+  const size = box.getSize(new Vector3());
+  return (size.x * size.y * size.z) / 1000; // mm³ → cm³
+}
+
+/** Rough weight estimate: bounding-box volume × 0.35 fill density × 1.24 g/cm³ (PLA density).
+ *  This is a conservative overestimate since actual geometry is always ≤ bounding box.
+ *  A 10-30% discount accounts for the gap. */
+const ESTIMATED_FILL_DENSITY = 0.35;
+const MATERIAL_DENSITY_PLA = 1.24; // g/cm³
+
+export function estimateWeight(volumeCm3: number): number {
+  return +(volumeCm3 * ESTIMATED_FILL_DENSITY * MATERIAL_DENSITY_PLA * 0.8).toFixed(1);
+}
+
+async function loadModel(file: File): Promise<{ model: Model | null; volume: number | null }> {
   const name = file.name.toLowerCase();
   const buffer = await file.arrayBuffer();
 
@@ -71,7 +92,7 @@ async function loadModel(file: File): Promise<Model | null> {
     applyAccent(object);
     baseRotation = [-Math.PI / 2, 0, 0];
   } else {
-    return null; // STEP/STP cannot be parsed in the browser
+    return { model: null, volume: null }; // STEP/STP cannot be parsed in the browser
   }
 
   const box = new Box3().setFromObject(object);
@@ -80,7 +101,15 @@ async function loadModel(file: File): Promise<Model | null> {
   object.position.sub(center);
   const maxDim = Math.max(size.x, size.y, size.z) || 1;
 
-  return { object, fitScale: 2.6 / maxDim, baseRotation };
+  // Compute bounding-box volume for weight estimation
+  let volume = 0;
+  object.traverse((child) => {
+    if (child instanceof Mesh) {
+      volume += computeBoundingBoxVolume(child);
+    }
+  });
+
+  return { model: { object, fitScale: 2.6 / maxDim, baseRotation }, volume };
 }
 
 function SamplePart({ color }: { color: string }) {
@@ -182,21 +211,29 @@ function PartPreview({
     loadModel(file)
       .then((result) => {
         if (cancelled) {
-          if (result) disposeObject(result.object);
+          if (result?.model) disposeObject(result.model.object);
           return;
         }
-        if (result) {
-          lastObject.current = result.object;
-          setModel(result);
-          const box = new Box3().setFromObject(result.object);
+        if (result?.model) {
+          lastObject.current = result.model.object;
+          setModel(result.model);
+          const box = new Box3().setFromObject(result.model.object);
           const size = box.getSize(new Vector3());
-          onInfo?.({ format: ext, previewable: true, dims: [size.x, size.y, size.z] });
+          const vol = result.volume ?? 0;
+          const wt = estimateWeight(vol);
+          onInfo?.({
+            format: ext,
+            previewable: true,
+            dims: [size.x, size.y, size.z],
+            volume: vol,
+            weight: wt,
+          });
         } else {
-          onInfo?.({ format: ext, previewable: false, dims: null });
+          onInfo?.({ format: ext, previewable: false, dims: null, volume: null, weight: null });
         }
       })
       .catch(() => {
-        if (!cancelled) onInfo?.({ format: ext, previewable: false, dims: null });
+        if (!cancelled) onInfo?.({ format: ext, previewable: false, dims: null, volume: null, weight: null });
       });
 
     return () => {
